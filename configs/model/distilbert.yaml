@@ -1,0 +1,20 @@
+# Fine-tuned DistilBERT config (wired up in Stage 3)
+name: distilbert
+
+hf_model_name: distilbert-base-uncased
+num_labels: 2
+max_length: 128            # Token truncation length for headlines
+
+fine_tuning:
+  epochs: 3
+  batch_size: 32
+  learning_rate: 2e-5
+  warmup_ratio: 0.06
+  weight_decay: 0.01
+  eval_strategy: epoch
+  load_best_model_at_end: true
+  metric_for_best_model: f1
+
+inference:
+  threshold: 0.5
+  device: auto             # "cpu" | "cuda" | "auto"

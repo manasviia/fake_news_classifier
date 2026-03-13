@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true   # Kill stale runs on force-push
+
+env:
+  # Keeps HuggingFace / torch from downloading huge weights during CI
+  TRANSFORMERS_OFFLINE: "1"
+  HF_DATASETS_OFFLINE: "1"
+  FNC_LOG_LEVEL: "WARNING"   # Quiet logs in CI output
+
+jobs:
+  # ── Job 1: Lint + type-check ─────────────────────────────────────────────
+  lint:
+    name: Lint & type-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dev deps
+        run: pip install ruff mypy types-tqdm pandas-stubs
+
+      - name: Ruff lint
+        run: ruff check src/ tests/
+
+      - name: Ruff format check
+        run: ruff format --check src/ tests/
+
+      - name: Mypy
+        run: mypy src/
+
+  # ── Job 2: Tests ─────────────────────────────────────────────────────────
+  test:
+    name: Pytest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    needs: lint                # Don't bother running tests if lint fails
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install package + dev deps
+        # --no-deps for torch/transformers — we mock them in unit tests
+        run: |
+          pip install -e ".[dev]" \
+            --extra-index-url https://download.pytorch.org/whl/cpu \
+            --no-deps \
+            || pip install -e ".[dev]" --ignore-requires-python
+
+      - name: Install lightweight deps only (CI fast path)
+        run: pip install pandas numpy scikit-learn joblib tqdm rich pytest pytest-cov
+
+      - name: Run tests
+        run: pytest tests/ -v --tb=short --no-header -q \
+               --ignore=tests/test_distilbert.py \
+               --ignore=tests/test_benchmark.py
+
+      - name: Upload coverage
+        if: matrix.python-version == '3.11'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: htmlcov/
+
+  # ── Job 3: Build check ────────────────────────────────────────────────────
+  build:
+    name: Package build check
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install build tools
+        run: pip install build twine
+
+      - name: Build wheel + sdist
+        run: python -m build
+
+      - name: Check distribution metadata
+        run: twine check dist/*

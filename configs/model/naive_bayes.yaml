@@ -1,0 +1,14 @@
+# Naive Bayes + TF-IDF pipeline config
+name: naive_bayes
+
+tfidf:
+  ngram_range: [1, 2]
+  min_df: 2
+  max_df: 0.9
+  sublinear_tf: true       # log-scale TF, often helps NB
+
+nb:
+  alpha: 0.5               # Laplace smoothing
+
+inference:
+  threshold: 0.5           # P(fake) decision boundary

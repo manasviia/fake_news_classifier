@@ -1,0 +1,17 @@
+# Training run settings
+seed: 42
+test_size: 0.2
+val_size: 0.1              # Val carved from train split
+
+# Metrics to compute and log (all stages)
+metrics:
+  - accuracy
+  - f1
+  - roc_auc
+  - average_precision      # area under PR curve
+
+# Benchmark table (Stage 4): which models to compare
+benchmark:
+  models: [naive_bayes, distilbert]
+  measure_inference_speed: true
+  measure_model_size: true

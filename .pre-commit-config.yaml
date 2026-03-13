@@ -1,0 +1,18 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.4.7
+    hooks:
+      # Linter — catches style issues and common bugs
+      - id: ruff
+        args: [--fix, --exit-non-zero-on-fix]
+      # Formatter — enforces consistent style (replaces black)
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.10.0
+    hooks:
+      - id: mypy
+        additional_dependencies:
+          - pandas-stubs
+          - types-tqdm
+        args: [--ignore-missing-imports]
